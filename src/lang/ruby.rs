@@ -1173,22 +1173,38 @@ fn namespace(
     scope.pop();
 }
 
-/// The `:name` symbols a call names (`private :a, :b`).
-/// The symbol literals in a call, with a method name's `?`, `!` or `=` suffix kept
-/// (`:save!` is `save!`). Skips `Foo::Bar` and `key:`, and a hash rocket (`:a=>1`) ends at `a`.
+/// Ruby's operator method names, longest first so `:[]=` is not read as `[]`.
+const OPERATORS: [&str; 28] = [
+    "[]=", "===", "<=>", "[]", "==", "=~", "!=", "!~", "<=", ">=", "<<", ">>", "**", "+@", "-@",
+    "+", "-", "*", "/", "%", "<", ">", "!", "~", "&", "|", "^", "`",
+];
+
+/// The symbol literals a call names (`private :a, :b`), with a method name's `?`, `!` or `=`
+/// suffix kept (`:save!` is `save!`) and operator names whole (`:+`, `:[]=`). Skips `Foo::Bar`
+/// and `key:`, and a hash rocket (`:a=>1`) ends at `a`.
 fn symbols(call: &str) -> Vec<String> {
     let word = |c: char| c.is_alphanumeric() || c == '_';
     let chars: Vec<char> = call.chars().collect();
     let mut out = Vec::new();
     let mut i = 0;
     while i < chars.len() {
-        let starts = chars[i] == ':'
-            && (i == 0 || !(chars[i - 1] == ':' || word(chars[i - 1])))
-            && chars
-                .get(i + 1)
-                .is_some_and(|&c| c.is_alphabetic() || c == '_');
-        if !starts {
+        let colon = chars[i] == ':' && (i == 0 || !(chars[i - 1] == ':' || word(chars[i - 1])));
+        if !colon {
             i += 1;
+            continue;
+        }
+        if !chars
+            .get(i + 1)
+            .is_some_and(|&c| c.is_alphabetic() || c == '_')
+        {
+            let rest: String = chars[i + 1..].iter().take(3).collect();
+            match OPERATORS.iter().find(|op| rest.starts_with(**op)) {
+                Some(op) => {
+                    out.push((*op).to_string());
+                    i += 1 + op.chars().count();
+                }
+                None => i += 1,
+            }
             continue;
         }
         let mut end = i + 1;
@@ -1419,6 +1435,21 @@ group :test {
             ["a", "b?", "c!", "d=", "e"]
         );
         assert_eq!(symbols("private :x=>1, Foo::Bar, key: :y"), ["x", "y"]);
+    }
+
+    #[test]
+    fn module_function_operator_symbols_stay_listed() {
+        // `def +(x)` exported with `module_function :+` is listed (and kept in Ruby by
+        // `method_fn`'s name check), not dropped because `:+` is not a word.
+        let src = "module Ops\n  def +(x)\n    x\n  end\n  module_function :+\n\n  \
+                   def [](i)\n    i\n  end\n  module_function :[]\nend\n";
+        let fns = exports("lib/ops.rb", src);
+        let names: Vec<&str> = fns.iter().map(|f| f.name.as_str()).collect();
+        assert_eq!(names, ["+", "[]"]);
+        assert_eq!(
+            symbols("module_function :+, :[]=, :<=>, :-@, :==, :!, :a"),
+            ["+", "[]=", "<=>", "-@", "==", "!", "a"]
+        );
     }
 
     #[test]
