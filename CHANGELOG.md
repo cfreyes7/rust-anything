@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Ruby: a crate bridged without `--batch` passes `gate`'s clippy check. The generated `src/lib.rs`
+  imported magnus's `Object` and `method`, which only the batch classes use, so clippy with
+  `-D warnings` failed on `unused imports: Object and method` in generated code the port's author
+  cannot edit. They are now imported only when the crate has a batch class (found porting the
+  `text` gem's `soundex.rb` and `levenshtein.rb`, by @cfreyes7).
 - `app record --normalize name=regex` refuses, before it runs the app, a pattern that matches the
   empty string (`id=`, as from an unset `$PATTERN`, or `id=\d*`), an empty name (`=abc`) and the
   name of a built-in normalizer (`timestamps=x`). Before, the pattern was saved as given and
