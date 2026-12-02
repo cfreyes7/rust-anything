@@ -1121,12 +1121,13 @@ fn namespace(
                 private_names.retain(|n| !public.contains(n));
             }
             "call" if is_module && text(item, source).starts_with("module_function") => {
-                let call = text(item, source);
+                // Exact symbols: `:soundex_str` must not also name `soundex`.
+                let named = symbols(text(item, source));
                 for m in &instance {
                     let name = m
                         .child_by_field_name("name")
                         .map_or("", |n| text(n, source));
-                    if call.contains(&format!(":{name}")) {
+                    if named.iter().any(|s| s == name) {
                         found.extend(method_fn(path, &receiver, *m, source, lines));
                     }
                 }
@@ -1365,6 +1366,16 @@ group :test {
         assert_eq!(names, ["shellsplit", "scale"]);
         assert_eq!(fns[0].params[0].ts_type, "unknown");
         assert_eq!(fns[1].params[0].ts_type, "number");
+    }
+
+    #[test]
+    fn module_function_symbol_that_extends_another_name_is_not_a_second_export() {
+        // text gem's soundex.rb: `:soundex_str` used to match `soundex` as a substring.
+        let src = "module Soundex\n  def soundex(s)\n    s\n  end\n  module_function :soundex\n\n  \
+                   private\n\n  def soundex_str(s)\n    s\n  end\n  module_function :soundex_str\nend\n";
+        let fns = exports("lib/soundex.rb", src);
+        let names: Vec<&str> = fns.iter().map(|f| f.name.as_str()).collect();
+        assert_eq!(names, ["soundex"]);
     }
 
     #[test]
