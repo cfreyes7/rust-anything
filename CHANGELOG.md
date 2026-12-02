@@ -4,9 +4,9 @@
 
 - Ruby: `bridge` no longer stops with "`soundex` is defined twice" on a module that declares
   `module_function :soundex` and then `module_function :soundex_str`. A `module_function` call
-  now matches the symbols it names exactly; before, `:soundex_str` also matched `soundex` as a
-  substring, so the export was listed twice (found porting the `text` gem's `soundex.rb`, by
-  @cfreyes7).
+  now matches the symbols it names exactly, `?`, `!` and `=` suffixes included (`:save!` names
+  `save!`, not `save`); before, `:soundex_str` also matched `soundex` as a substring, so the
+  export was listed twice (found porting the `text` gem's `soundex.rb`, by @cfreyes7).
 - `app record --normalize name=regex` refuses, before it runs the app, a pattern that matches the
   empty string (`id=`, as from an unset `$PATTERN`, or `id=\d*`), an empty name (`=abc`) and the
   name of a built-in normalizer (`timestamps=x`). Before, the pattern was saved as given and

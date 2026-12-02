@@ -1174,11 +1174,39 @@ fn namespace(
 }
 
 /// The `:name` symbols a call names (`private :a, :b`).
+/// The symbol literals in a call, with a method name's `?`, `!` or `=` suffix kept
+/// (`:save!` is `save!`). Skips `Foo::Bar` and `key:`, and a hash rocket (`:a=>1`) ends at `a`.
 fn symbols(call: &str) -> Vec<String> {
-    call.split(|c: char| !(c.is_alphanumeric() || matches!(c, '_' | ':' | '?')))
-        .filter_map(|w| w.strip_prefix(':'))
-        .map(str::to_string)
-        .collect()
+    let word = |c: char| c.is_alphanumeric() || c == '_';
+    let chars: Vec<char> = call.chars().collect();
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < chars.len() {
+        let starts = chars[i] == ':'
+            && (i == 0 || !(chars[i - 1] == ':' || word(chars[i - 1])))
+            && chars
+                .get(i + 1)
+                .is_some_and(|&c| c.is_alphabetic() || c == '_');
+        if !starts {
+            i += 1;
+            continue;
+        }
+        let mut end = i + 1;
+        while chars.get(end).is_some_and(|&c| word(c)) {
+            end += 1;
+        }
+        let suffix = match chars.get(end) {
+            Some('?' | '!') => true,
+            Some('=') => !matches!(chars.get(end + 1), Some('>' | '=' | '~')),
+            _ => false,
+        };
+        if suffix {
+            end += 1;
+        }
+        out.push(chars[i + 1..end].iter().collect());
+        i = end;
+    }
+    out
 }
 
 /// `extend self` or `extend(self)`, not `extend OtherModule`.
@@ -1376,6 +1404,21 @@ group :test {
         let fns = exports("lib/soundex.rb", src);
         let names: Vec<&str> = fns.iter().map(|f| f.name.as_str()).collect();
         assert_eq!(names, ["soundex"]);
+    }
+
+    #[test]
+    fn module_function_symbols_keep_their_bang_and_setter_suffixes() {
+        // `:save!` names `save!`, not `save`: exporting `save` again would stop `bridge`.
+        let src = "module Store\n  def save(x)\n    x\n  end\n  module_function :save\n\n  \
+                   def save!(x)\n    x\n  end\n  module_function :save!\nend\n";
+        let fns = exports("lib/store.rb", src);
+        let names: Vec<&str> = fns.iter().map(|f| f.name.as_str()).collect();
+        assert_eq!(names, ["save", "save!"]);
+        assert_eq!(
+            symbols("module_function :a, :b?, :c!, :d=, :e"),
+            ["a", "b?", "c!", "d=", "e"]
+        );
+        assert_eq!(symbols("private :x=>1, Foo::Bar, key: :y"), ["x", "y"]);
     }
 
     #[test]
