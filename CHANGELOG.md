@@ -7,6 +7,12 @@
   `-D warnings` failed on `unused imports: Object and method` in generated code the port's author
   cannot edit. They are now imported only when the crate has a batch class (found porting the
   `text` gem's `soundex.rb` and `levenshtein.rb`, by @cfreyes7).
+- The Claude directory copy of the plugin (`directory/`) no longer tells Claude to add the local MCP
+  server (`rust-anything mcp`, `rust-anything setup`), which the directory refuses for plugins
+  that are not from a Verified organization. It uses the CLI only; the plugin in `plugin/` keeps
+  the MCP server. A test keeps the two skills the same apart from that paragraph.
+- `book/`: *Rust for Everyone*, a free beginner Rust book, as Markdown in 15 languages (English and 14 draft
+  translations), licensed CC BY 4.0. It is not part of the crate or the npm package (`exclude` in `Cargo.toml`).
 - `app record --normalize name=regex` refuses, before it runs the app, a pattern that matches the
   empty string (`id=`, as from an unset `$PATTERN`, or `id=\d*`), an empty name (`=abc`) and the
   name of a built-in normalizer (`timestamps=x`). Before, the pattern was saved as given and
