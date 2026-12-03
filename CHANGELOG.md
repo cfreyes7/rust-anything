@@ -7,6 +7,12 @@
   `-D warnings` failed on `unused imports: Object and method` in generated code the port's author
   cannot edit. They are now imported only when the crate has a batch class (found porting the
   `text` gem's `soundex.rb` and `levenshtein.rb`, by @cfreyes7).
+- Ruby: `bridge` no longer stops with "`soundex` is defined twice" on a module that declares
+  `module_function :soundex` and then `module_function :soundex_str`. A `module_function` call
+  now matches the symbols it names exactly, `?`, `!` and `=` suffixes and operator names
+  included (`:save!` names `save!`, not `save`; `:+` and `:[]=` stay listed); before,
+  `:soundex_str` also matched `soundex` as a substring, so the export was listed twice (found
+  porting the `text` gem's `soundex.rb`, by @cfreyes7).
 - The Claude directory copy of the plugin (`directory/`) no longer tells Claude to add the local MCP
   server (`rust-anything mcp`, `rust-anything setup`), which the directory refuses for plugins
   that are not from a Verified organization. It uses the CLI only; the plugin in `plugin/` keeps
